@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#3B82F6" />
+    <meta
+      name="description"
+      content="Smart education analytics platform to identify learning gaps, visualize performance, and improve academic outcomes"
+    />
+    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
+    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Education Gap Analyzer" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://education-analyzer.web.app/" />
+    <meta property="og:title" content="Education Gap Analyzer" />
+    <meta property="og:description" content="Smart education analytics platform to identify learning gaps, visualize performance, and improve academic outcomes" />
+    <meta property="og:image" content="https://education-analyzer.web.app/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:locale" content="en_US" />
+    
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://education-analyzer.web.app/" />
+    <meta property="twitter:title" content="Education Gap Analyzer" />
+    <meta property="twitter:description" content="Smart education analytics platform to identify learning gaps, visualize performance, and improve academic outcomes" />
+    <meta property="twitter:image" content="https://education-analyzer.web.app/preview.png" />
+    
+    <!-- LinkedIn -->
+    <meta property="linkedin:title" content="Education Gap Analyzer" />
+    <meta property="linkedin:description" content="Smart education analytics platform to identify learning gaps, visualize performance, and improve academic outcomes" />
+    
+    <!-- WhatsApp / Telegram -->
+    <meta property="og:site_name" content="Education Gap Analyzer" />
+    <meta property="og:type" content="website" />
+    
+    <title>Education Gap Analyzer</title>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('%PUBLIC_URL%/service-worker.js')
+            .then(reg => console.log('Service Worker registered'))
+            .catch(err => console.log('Service Worker registration failed'));
+        });
+      }
+    </script>
+  </body>
+</html>

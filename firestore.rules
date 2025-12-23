@@ -1,0 +1,190 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ============ HELPER FUNCTIONS ============
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isTeacher() {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    }
+    
+    function isParent() {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'parent';
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+             request.auth.token.admin == true;
+    }
+    
+    // ============ USERS COLLECTION ============
+    
+    match /users/{userId} {
+      // Users can read/write their own profile
+      allow read, write: if isOwner(userId);
+      
+      // Teachers can read their students' profiles
+      allow read: if isTeacher() && 
+                     exists(/databases/$(database)/documents/users/$(userId)/teachers/$(request.auth.uid));
+      
+      // Parents can read their children's profiles
+      allow read: if isParent() && 
+                     exists(/databases/$(database)/documents/users/$(userId)/parents/$(request.auth.uid));
+      
+      // ============ ASSESSMENTS SUBCOLLECTION ============
+      match /assessments/{assessmentId} {
+        allow create, read, update, delete: if isOwner(userId);
+        
+        // Teachers can read assessments of their students
+        allow read: if isTeacher() && 
+                       exists(/databases/$(database)/documents/users/$(userId)/teachers/$(request.auth.uid));
+        
+        // Parents can read assessments of their children
+        allow read: if isParent() && 
+                       exists(/databases/$(database)/documents/users/$(userId)/parents/$(request.auth.uid));
+      }
+      
+      // ============ ACHIEVEMENTS SUBCOLLECTION ============
+      match /achievements/{achievementId} {
+        allow create, read, update: if isOwner(userId);
+        allow read: if isTeacher() || isParent();
+      }
+      
+      // ============ STUDY PLANS SUBCOLLECTION ============
+      match /studyPlans/{planId} {
+        allow create, read, update, delete: if isOwner(userId);
+        allow read: if isTeacher() || isParent();
+      }
+      
+      // ============ PREDICTIONS SUBCOLLECTION ============
+      match /predictions/{predictionId} {
+        allow create, read: if isOwner(userId);
+        allow read: if isTeacher() || isParent();
+      }
+      
+      // ============ RELATIONSHIPS SUBCOLLECTIONS ============
+      match /teachers/{teacherId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      match /parents/{parentId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      // ============ LEARNING ANALYTICS ============
+      match /learningAnalytics/{analyticsId} {
+        allow create, read, update: if isOwner(userId);
+        allow read: if isTeacher() || isParent();
+      }
+      
+      // ============ STUDY SESSION TRACKING ============
+      match /studySessions/{sessionId} {
+        allow create, read, update: if isOwner(userId);
+      }
+      
+      // ============ QUESTION HISTORY ============
+      match /questionHistory/{historyId} {
+        allow create, read: if isOwner(userId);
+      }
+    }
+    
+    // ============ QUESTION BANK COLLECTION ============
+    // Public read for all authenticated users
+    // Write only for admins
+    
+    match /questionBank/{subject}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // ============ RESOURCES COLLECTION ============
+    // Public read for all authenticated users
+    // Write only for admins
+    
+    match /resources/{resourceId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+      
+      // ============ RATINGS SUBCOLLECTION ============
+      match /ratings/{ratingId} {
+        allow create: if isAuthenticated();
+        allow read: if isAuthenticated();
+        allow update, delete: if isOwner(request.auth.uid);
+      }
+    }
+    
+    // ============ STUDY GROUPS COLLECTION ============
+    
+    match /studyGroups/{groupId} {
+      // Anyone authenticated can read public groups
+      allow read: if isAuthenticated();
+      
+      // Group members can update the group
+      allow update: if isAuthenticated() && 
+                       request.auth.uid in resource.data.members;
+      
+      // Group creator can delete
+      allow delete: if isAuthenticated() && 
+                       resource.data.createdBy == request.auth.uid;
+      
+      // ============ GROUP MESSAGES SUBCOLLECTION ============
+      match /messages/{messageId} {
+        allow create: if isAuthenticated() && 
+                         request.auth.uid in get(/databases/$(database)/documents/studyGroups/$(groupId)).data.members;
+        allow read: if isAuthenticated() && 
+                       request.auth.uid in get(/databases/$(database)/documents/studyGroups/$(groupId)).data.members;
+        allow update, delete: if isAuthenticated() && 
+                                 request.auth.uid == resource.data.userId;
+      }
+    }
+    
+    // ============ PEER COMPARISON (ANONYMIZED) ============
+    
+    match /peerComparison/{comparisonId} {
+      // Users can read anonymized peer data
+      allow read: if isAuthenticated();
+      // Only admins can write
+      allow write: if isAdmin();
+    }
+    
+    // ============ DEPENDENCIES COLLECTION ============
+    
+    match /dependencies/{dependencyId} {
+      // Everyone can read dependencies
+      allow read: if isAuthenticated();
+      // Only admins can create/update
+      allow write: if isAdmin();
+    }
+    
+    // ============ ACHIEVEMENTS TEMPLATE COLLECTION ============
+    
+    match /achievementsTemplate/{achievementId} {
+      // Everyone can read
+      allow read: if isAuthenticated();
+      // Only admins can write
+      allow write: if isAdmin();
+    }
+    
+    // ============ SYSTEM LOGS (ADMINS ONLY) ============
+    
+    match /systemLogs/{logId} {
+      allow read, write: if isAdmin();
+    }
+    
+    // ============ DEFAULT - DENY ALL ============
+    
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,329 @@
+import React, { useState, useEffect } from 'react';
+import { Home, BarChart3, BookOpen, Zap, Calendar, LogOut, Menu, X } from 'lucide-react';
+import { motion } from 'framer-motion';
+import './App.css';
+import { ScoreUpload } from './components/ScoreUpload';
+import { GapAnalysisVisualization } from './components/GapAnalysisVisualization';
+import { AdaptiveQuestionBank } from './components/AdaptiveQuestionBank';
+import { StudyScheduleGenerator } from './components/StudyScheduleGenerator';
+import { PredictiveAnalytics } from './components/PredictiveAnalytics';
+import { calculateGapAnalysis } from './utils/gapAnalysis';
+import { useTranslation } from 'react-i18next';
+import i18n from './i18n/config';
+
+export const App = () => {
+  const { t } = useTranslation();
+  const [currentPage, setCurrentPage] = useState('dashboard');
+  const [assessments, setAssessments] = useState([]);
+  const [gapAnalysis, setGapAnalysis] = useState({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [examDate, setExamDate] = useState('');
+
+  useEffect(() => {
+    // Load assessments from localStorage
+    const savedAssessments = localStorage.getItem('assessments');
+    if (savedAssessments) {
+      const data = JSON.parse(savedAssessments);
+      setAssessments(data);
+      const gap = calculateGapAnalysis(data);
+      setGapAnalysis(gap);
+    }
+  }, []);
+
+  const handleScoresSubmit = (newAssessments) => {
+    setIsLoading(true);
+    try {
+      const combined = [...assessments, ...newAssessments.map(a => ({
+        ...a,
+        createdAt: new Date().toISOString()
+      }))];
+      
+      setAssessments(combined);
+      localStorage.setItem('assessments', JSON.stringify(combined));
+      
+      const gap = calculateGapAnalysis(combined);
+      setGapAnalysis(gap);
+      
+      // Show success message
+      alert('Scores uploaded successfully!');
+    } catch (error) {
+      alert('Error uploading scores: ' + error.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const navItems = [
+    { id: 'dashboard', label: t('nav.dashboard'), icon: Home },
+    { id: 'upload', label: t('nav.upload'), icon: BarChart3 },
+    { id: 'analysis', label: t('nav.analysis'), icon: BarChart3 },
+    { id: 'practice', label: t('nav.practice'), icon: BookOpen },
+    { id: 'schedule', label: t('nav.schedule'), icon: Calendar },
+    { id: 'predictions', label: 'Predictions', icon: Zap }
+  ];
+
+  const changeLanguage = (lang) => {
+    i18n.changeLanguage(lang);
+  };
+
+  const handleNavClick = (pageId) => {
+    console.log('Navigation clicked:', pageId);
+    setCurrentPage(pageId);
+    setMobileMenuOpen(false);
+  };
+
+  return (
+    <div style={{ minHeight: '100vh', background: 'linear-gradient(to bottom right, #f0f9ff, #e0e7ff)' }}>
+      {/* Navigation Bar */}
+      <nav style={{ position: 'sticky', top: 0, zIndex: 50, background: 'white', boxShadow: '0 10px 15px rgba(0,0,0,0.1)' }}>
+        <div style={{ maxWidth: '80rem', margin: '0 auto', padding: '0 1rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: '4rem' }}>
+            <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#2563EB' }}>{t('app.title')}</h1>
+            
+            {/* Desktop Navigation */}
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              {navItems.map(item => {
+                const Icon = item.icon;
+                const isActive = currentPage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavClick(item.id)}
+                    style={{
+                      padding: '0.5rem 1rem',
+                      borderRadius: '0.5rem',
+                      fontWeight: '500',
+                      transition: 'background-color 0.2s, color 0.2s',
+                      border: 'none',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      backgroundColor: isActive ? '#3B82F6' : 'white',
+                      color: isActive ? 'white' : '#374151'
+                    }}
+                  >
+                    <Icon size={16} />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Language & Mobile Menu */}
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <select
+                onChange={(e) => changeLanguage(e.target.value)}
+                defaultValue="en"
+                style={{
+                  padding: '0.5rem 0.75rem',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '0.5rem',
+                  fontSize: '0.875rem',
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="en">English</option>
+                <option value="hi">हिंदी</option>
+                <option value="ta">தமிழ்</option>
+                <option value="te">తెలుగు</option>
+              </select>
+
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                style={{
+                  display: 'none',
+                  padding: '0.5rem',
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  borderRadius: '0.5rem'
+                }}
+              >
+                {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Navigation */}
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="md:hidden pb-4 space-y-2"
+            >
+              {navItems.map(item => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setCurrentPage(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-4 py-2 rounded-lg font-medium transition flex items-center gap-2 ${
+                      currentPage === item.id
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </motion.div>
+          )}
+        </div>
+      </nav>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto">
+        <motion.div
+          key={currentPage}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.3 }}
+        >
+          {currentPage === 'dashboard' && (
+            <div className="p-6 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white rounded-lg shadow-lg p-6">
+                  <p className="text-gray-600 text-sm mb-2">Total Assessments</p>
+                  <p className="text-4xl font-bold text-blue-600">{assessments.length}</p>
+                </div>
+                <div className="bg-white rounded-lg shadow-lg p-6">
+                  <p className="text-gray-600 text-sm mb-2">Subjects Tracked</p>
+                  <p className="text-4xl font-bold text-green-600">{Object.keys(gapAnalysis).length}</p>
+                </div>
+                <div className="bg-white rounded-lg shadow-lg p-6">
+                  <p className="text-gray-600 text-sm mb-2">Overall Average</p>
+                  <p className="text-4xl font-bold text-purple-600">
+                    {assessments.length > 0 
+                      ? Math.round(
+                          Object.entries(gapAnalysis).reduce((sum, [_, data]) => sum + data.avgScore, 0) / 
+                          Object.keys(gapAnalysis).length
+                        )
+                      : 0
+                    }%
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-lg p-6">
+                <h2 className="text-2xl font-bold mb-4">Welcome to Education Gap Analyzer</h2>
+                <p className="text-gray-700 mb-4">
+                  This intelligent platform helps you identify learning gaps and provides personalized recommendations 
+                  to improve your academic performance.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="border-l-4 border-blue-500 pl-4">
+                    <h3 className="font-semibold mb-2">📊 Gap Analysis</h3>
+                    <p className="text-sm text-gray-600">Visualize weak and strong areas across subjects</p>
+                  </div>
+                  <div className="border-l-4 border-green-500 pl-4">
+                    <h3 className="font-semibold mb-2">📚 Practice Questions</h3>
+                    <p className="text-sm text-gray-600">Adaptive question bank targeting weak areas</p>
+                  </div>
+                  <div className="border-l-4 border-purple-500 pl-4">
+                    <h3 className="font-semibold mb-2">📅 Study Schedule</h3>
+                    <p className="text-sm text-gray-600">Smart schedule based on weak topics and exam date</p>
+                  </div>
+                  <div className="border-l-4 border-orange-500 pl-4">
+                    <h3 className="font-semibold mb-2">🎯 Predictions</h3>
+                    <p className="text-sm text-gray-600">Predict exam performance with confidence intervals</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {currentPage === 'upload' && (
+            <div className="p-6">
+              <ScoreUpload onScoresSubmit={handleScoresSubmit} isLoading={isLoading} />
+            </div>
+          )}
+
+          {currentPage === 'analysis' && (
+            <div className="p-6">
+              {assessments.length === 0 ? (
+                <div className="bg-white rounded-lg shadow-lg p-12 text-center">
+                  <p className="text-gray-600 mb-4">Upload your scores to see gap analysis.</p>
+                  <button
+                    onClick={() => setCurrentPage('upload')}
+                    className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold"
+                  >
+                    Upload Scores
+                  </button>
+                </div>
+              ) : (
+                <GapAnalysisVisualization assessments={assessments} />
+              )}
+            </div>
+          )}
+
+          {currentPage === 'practice' && (
+            <div className="p-6">
+              {Object.keys(gapAnalysis).length === 0 ? (
+                <div className="bg-white rounded-lg shadow-lg p-12 text-center">
+                  <p className="text-gray-600 mb-4">Upload your scores to get practice recommendations.</p>
+                  <button
+                    onClick={() => setCurrentPage('upload')}
+                    className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold"
+                  >
+                    Upload Scores
+                  </button>
+                </div>
+              ) : (
+                <AdaptiveQuestionBank gapAnalysis={gapAnalysis} />
+              )}
+            </div>
+          )}
+
+          {currentPage === 'schedule' && (
+            <div className="p-6">
+              {Object.keys(gapAnalysis).length === 0 ? (
+                <div className="bg-white rounded-lg shadow-lg p-12 text-center">
+                  <p className="text-gray-600 mb-4">Upload your scores to generate a study schedule.</p>
+                  <button
+                    onClick={() => setCurrentPage('upload')}
+                    className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold"
+                  >
+                    Upload Scores
+                  </button>
+                </div>
+              ) : (
+                <StudyScheduleGenerator gapAnalysis={gapAnalysis} examDate={examDate} />
+              )}
+            </div>
+          )}
+
+          {currentPage === 'predictions' && (
+            <div className="p-6">
+              {assessments.length < 2 ? (
+                <div className="bg-white rounded-lg shadow-lg p-12 text-center">
+                  <p className="text-gray-600 mb-4">Upload at least 2 assessments to see predictions.</p>
+                  <button
+                    onClick={() => setCurrentPage('upload')}
+                    className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold"
+                  >
+                    Upload Scores
+                  </button>
+                </div>
+              ) : (
+                <PredictiveAnalytics assessments={assessments} examDate={examDate} />
+              )}
+            </div>
+          )}
+        </motion.div>
+      </main>
+    </div>
+  );
+};
+
+export default App;
